@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riobamba Segura — Sistema de Vigilancia Urbana</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #070b14;
+  --bg-secondary: #0d1526;
+  --bg-card: #111827;
+  --bg-card2: #131f35;
+  --accent-blue: #1a73e8;
+  --accent-blue-light: #4096ff;
+  --accent-teal: #00c9a7;
+  --accent-green: #22c55e;
+  --accent-yellow: #f59e0b;
+  --accent-orange: #f97316;
+  --accent-red: #ef4444;
+  --accent-red-bright: #ff3b3b;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+  --border: rgba(255,255,255,0.07);
+  --border-glow: rgba(26,115,232,0.3);
+  --sidebar-w: 280px;
+  --topbar-h: 60px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── TOPBAR ── */
+#topbar {
+  height: var(--topbar-h);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+  z-index: 1000;
+  position: relative;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-teal));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.brand-name span { color: var(--accent-teal); }
+
+.topbar-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  animation: pulse-dot 2s infinite;
+}
+
+@keyframes pulse-dot {
+  0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+}
+
+.status-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.clock {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-blue-light);
+  font-weight: 500;
+}
+
+.btn-report {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border: none;
+  color: white;
+  padding: 7px 16px;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-report:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,68,68,0.4); }
+
+.avatar {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1a73e8, #4096ff);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── MAIN LAYOUT ── */
+#main {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ── SIDEBAR ── */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+#sidebar::-webkit-scrollbar { width: 4px; }
+#sidebar::-webkit-scrollbar-track { background: transparent; }
+#sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.sidebar-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* KPI Widgets */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px;
+  height: 100%;
+  border-radius: 10px 0 0 10px;
+}
+
+.kpi-card.critical::after { background: var(--accent-red); }
+.kpi-card.warning::after { background: var(--accent-orange); }
+.kpi-card.moderate::after { background: var(--accent-yellow); }
+.kpi-card.safe::after { background: var(--accent-green); }
+
+.kpi-card:hover {
+  background: var(--bg-card2);
+  border-color: var(--border-glow);
+  transform: translateY(-1px);
+}
+
+.kpi-val {
+  font-size: 22px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.kpi-val.red { color: var(--accent-red); }
+.kpi-val.orange { color: var(--accent-orange); }
+.kpi-val.yellow { color: var(--accent-yellow); }
+.kpi-val.green { color: var(--accent-green); }
+.kpi-val.blue { color: var(--accent-blue-light); }
+
+.kpi-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.kpi-trend {
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.trend-up { color: var(--accent-red); }
+.trend-down { color: var(--accent-green); }
+
+/* Risk Sectors */
+.sector-list { display: flex; flex-direction: column; gap: 6px; }
+
+.sector-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sector-item:hover { background: var(--bg-card2); border-color: var(--border-glow); }
+
+.sector-info { display: flex; align-items: center; gap: 8px; }
+
+.risk-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sector-name { font-size: 12px; font-weight: 500; }
+.sector-count { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+.risk-bar {
+  height: 4px;
+  border-radius: 2px;
+  width: 60px;
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+.risk-fill { height: 100%; border-radius: 2px; }
+
+/* Recent incidents */
+.incident-list { display: flex; flex-direction: column; gap: 6px; }
+
+.incident-item {
+  padding: 9px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-left: 3px solid transparent;
+}
+
+.incident-item:hover { background: var(--bg-card2); }
+
+.incident-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.incident-type {
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.incident-time {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.incident-loc {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+/* ── MAP AREA ── */
+#map-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+#map {
+  flex: 1;
+  z-index: 1;
+}
+
+/* Map overlays */
+.map-overlay {
+  position: absolute;
+  z-index: 500;
+}
+
+.layer-controls {
+  top: 16px; right: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 160px;
+}
+
+.layer-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+  transition: color 0.2s;
+}
+
+.layer-item:hover { color: var(--text-primary); }
+.layer-item input[type="checkbox"] { accent-color: var(--accent-blue); width: 14px; height: 14px; cursor: pointer; }
+
+.legend-overlay {
+  bottom: 16px; left: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.legend-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.legend-items { display: flex; flex-direction: column; gap: 5px; }
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.legend-color {
+  width: 24px; height: 8px;
+  border-radius: 4px;
+}
+
+.alert-banner {
+  top: 16px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(239,68,68,0.15);
+  border: 1px solid rgba(239,68,68,0.4);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: #fca5a5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  animation: blink-border 2s ease-in-out infinite;
+}
+
+@keyframes blink-border {
+  0%,100% { border-color: rgba(239,68,68,0.4); }
+  50% { border-color: rgba(239,68,68,0.9); }
+}
+
+.alert-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  animation: pulse-dot 1s infinite;
+}
+
+/* Analytics panel bottom */
+#analytics-bar {
+  height: 220px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.analytics-panel {
+  flex: 1;
+  padding: 14px 18px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-panel:last-child { border-right: none; }
+
+.analytics-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.chart-wrap {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+/* ── RIGHT PANEL ── */
+#right-panel {
+  width: 260px;
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+#right-panel::-webkit-scrollbar { width: 4px; }
+#right-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.right-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.right-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* AI predictions */
+.prediction-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.prediction-card:hover { background: var(--bg-card2); border-color: var(--border-glow); }
+
+.pred-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.pred-zone {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pred-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.pred-badge.alta { background: rgba(239,68,68,0.2); color: #fca5a5; }
+.pred-badge.media { background: rgba(249,115,22,0.2); color: #fdba74; }
+.pred-badge.baja { background: rgba(34,197,94,0.2); color: #86efac; }
+
+.pred-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.pred-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+.pred-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 1s ease;
+}
+
+/* Safe routes */
+.route-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-left: 3px solid var(--accent-teal);
+}
+
+.route-card:hover { background: var(--bg-card2); }
+
+.route-name { font-size: 12px; font-weight: 600; color: var(--accent-teal); }
+.route-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+.route-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ── MODAL (Report Form) ── */
+#modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+}
+
+#modal-overlay.active { display: flex; }
+
+.modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: modal-in 0.25s ease;
+}
+
+@keyframes modal-in {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-close {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: all 0.2s;
+}
+.modal-close:hover { background: var(--bg-card); color: var(--text-primary); }
+
+.form-group { margin-bottom: 16px; }
+
+.form-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  letter-spacing: 0.3px;
+}
+
+.form-control {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-control:focus { border-color: var(--accent-blue); }
+
+.incident-types {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.type-btn {
+  padding: 10px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.type-btn:hover { border-color: var(--accent-blue); color: var(--text-primary); }
+.type-btn.selected { border-color: var(--accent-blue); background: rgba(26,115,232,0.15); color: var(--accent-blue-light); }
+.type-icon { font-size: 18px; }
+
+.submit-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, var(--accent-blue), #0d5fd4);
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.submit-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(26,115,232,0.4); }
+
+/* Map popup customization */
+.leaflet-popup-content-wrapper {
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  color: var(--text-primary) !important;
+  font-family: 'Space Grotesk', sans-serif !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+}
+
+.leaflet-popup-tip { background: var(--bg-secondary) !important; }
+
+.popup-type { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.popup-loc { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+.popup-time { font-size: 10px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+/* Loader */
+#loader {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  transition: opacity 0.5s;
+}
+
+.loader-logo {
+  width: 64px; height: 64px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-teal));
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px;
+  margin-bottom: 16px;
+  animation: loader-pulse 1s ease-in-out infinite;
+}
+
+@keyframes loader-pulse {
+  0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(26,115,232,0.4); }
+  50% { transform: scale(1.05); box-shadow: 0 0 0 16px rgba(26,115,232,0); }
+}
+
+.loader-text {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.loader-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+
+.loader-bar {
+  width: 200px; height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loader-progress {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-blue), var(--accent-teal));
+  border-radius: 2px;
+  animation: loading 1.5s ease forwards;
+}
+
+@keyframes loading {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* Notification toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: var(--bg-card2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  z-index: 9998;
+  transform: translateX(120%);
+  transition: transform 0.3s ease;
+  max-width: 300px;
+}
+
+.toast.show { transform: translateX(0); }
+.toast.success { border-left: 3px solid var(--accent-green); }
+.toast.error { border-left: 3px solid var(--accent-red); }
+.toast-title { font-weight: 600; margin-bottom: 2px; }
+.toast-msg { font-size: 12px; color: var(--text-secondary); }
+
+/* Responsive tweaks */
+@media (max-width: 1200px) {
+  #right-panel { display: none; }
+}
+@media (max-width: 900px) {
+  #sidebar { width: 220px; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo">🛡️</div>
+  <div class="loader-text">Riobamba Segura</div>
+  <div class="loader-sub">Cargando sistema de monitoreo urbano...</div>
+  <div class="loader-bar"><div class="loader-progress"></div></div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="brand">
+    <div class="brand-icon">🛡️</div>
+    <div>
+      <div class="brand-name">Riobamba <span>Segura</span></div>
+    </div>
+  </div>
+
+  <div class="topbar-center">
+    <div class="status-dot"></div>
+    <div class="status-text">Sistema activo — Monitoreo en tiempo real</div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="clock" id="clock">00:00:00</div>
+    <button class="btn-report" onclick="openModal()">
+      ⚠️ Reportar Incidente
+    </button>
+    <div class="avatar">EC</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+
+    <!-- KPIs -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Resumen del Día</div>
+      <div class="kpi-grid">
+        <div class="kpi-card critical" onclick="filterIncidents('all')">
+          <div class="kpi-val red" id="kpi-total">47</div>
+          <div class="kpi-label">Total Hoy</div>
+          <div class="kpi-trend trend-up">↑ 12% vs ayer</div>
+        </div>
+        <div class="kpi-card warning" onclick="filterIncidents('robo')">
+          <div class="kpi-val orange" id="kpi-robos">18</div>
+          <div class="kpi-label">Robos</div>
+          <div class="kpi-trend trend-up">↑ 5% vs ayer</div>
+        </div>
+        <div class="kpi-card moderate" onclick="filterIncidents('accidente')">
+          <div class="kpi-val yellow" id="kpi-accidentes">11</div>
+          <div class="kpi-label">Accidentes</div>
+          <div class="kpi-trend trend-down">↓ 3% vs ayer</div>
+        </div>
+        <div class="kpi-card safe" onclick="filterIncidents('emergencia')">
+          <div class="kpi-val green" id="kpi-zonas-seg">3</div>
+          <div class="kpi-label">Zonas Seguras</div>
+          <div class="kpi-trend trend-up">↑ 1 zona</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sectores de riesgo -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Riesgo por Sector</div>
+      <div class="sector-list" id="sector-list"></div>
+    </div>
+
+    <!-- Incidentes recientes -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Incidentes Recientes</div>
+      <div class="incident-list" id="incident-list"></div>
+    </div>
+
+    <!-- Horario crítico -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Horario Crítico</div>
+      <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;">Mayor incidencia reportada:</div>
+      <div style="display:flex; flex-wrap:wrap; gap:4px;">
+        <span style="background:rgba(239,68,68,0.15); color:#fca5a5; font-size:11px; padding:3px 8px; border-radius:5px; font-family:'JetBrains Mono',monospace;">19:00–22:00</span>
+        <span style="background:rgba(249,115,22,0.1); color:#fdba74; font-size:11px; padding:3px 8px; border-radius:5px; font-family:'JetBrains Mono',monospace;">07:00–09:00</span>
+        <span style="background:rgba(245,158,11,0.1); color:#fcd34d; font-size:11px; padding:3px 8px; border-radius:5px; font-family:'JetBrains Mono',monospace;">12:00–14:00</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MAP CONTAINER -->
+  <div id="map-container">
+
+    <!-- Alert Banner -->
+    <div class="map-overlay alert-banner" style="top:16px; left:50%; transform:translateX(-50%);">
+      <div class="alert-dot"></div>
+      ALERTA: Alta concentración de incidentes en Lizarzaburu — Noche de hoy
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Layer Controls -->
+    <div class="map-overlay layer-controls">
+      <div class="layer-title">Capas del Mapa</div>
+      <label class="layer-item">
+        <input type="checkbox" id="layer-heat" checked onchange="toggleLayer('heat')">
+        Mapa de Calor
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="layer-markers" checked onchange="toggleLayer('markers')">
+        Incidentes
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="layer-sectors" checked onchange="toggleLayer('sectors')">
+        Sectores
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="layer-routes" onchange="toggleLayer('routes')">
+        Rutas Seguras
+      </label>
+      <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
+      <div class="layer-title" style="margin-bottom:6px;">Filtrar por tipo</div>
+      <label class="layer-item">
+        <input type="checkbox" id="f-robo" checked onchange="applyFilters()"> Robos
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="f-accidente" checked onchange="applyFilters()"> Accidentes
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="f-violencia" checked onchange="applyFilters()"> Violencia
+      </label>
+      <label class="layer-item">
+        <input type="checkbox" id="f-otro" checked onchange="applyFilters()"> Otros
+      </label>
+    </div>
+
+    <!-- Legend -->
+    <div class="map-overlay legend-overlay">
+      <div class="legend-title">Nivel de Riesgo</div>
+      <div class="legend-items">
+        <div class="legend-item">
+          <div class="legend-color" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div>
+          <span>Bajo (0–5 incidentes)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div>
+          <span>Medio (6–15 incidentes)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background:linear-gradient(90deg,#f97316,#fb923c)"></div>
+          <span>Alto (16–30 incidentes)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background:linear-gradient(90deg,#ef4444,#ff3b3b)"></div>
+          <span>Crítico (30+ incidentes)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics Bar -->
+    <div id="analytics-bar">
+      <div class="analytics-panel">
+        <div class="analytics-title">Incidentes por Hora (Hoy)</div>
+        <div class="chart-wrap"><canvas id="chart-hourly"></canvas></div>
+      </div>
+      <div class="analytics-panel">
+        <div class="analytics-title">Tipos de Incidentes</div>
+        <div class="chart-wrap"><canvas id="chart-types"></canvas></div>
+      </div>
+      <div class="analytics-panel">
+        <div class="analytics-title">Tendencia Semanal</div>
+        <div class="chart-wrap"><canvas id="chart-weekly"></canvas></div>
+      </div>
+      <div class="analytics-panel" style="min-width:200px; max-width:220px;">
+        <div class="analytics-title">Parroquias</div>
+        <div class="chart-wrap"><canvas id="chart-sectors"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+
+    <!-- AI Predictions -->
+    <div class="right-section">
+      <div class="right-label">🤖 IA Predictiva</div>
+      <div id="predictions-list"></div>
+    </div>
+
+    <!-- Safe Routes -->
+    <div class="right-section">
+      <div class="right-label">🟢 Rutas Seguras</div>
+      <div class="route-card">
+        <div class="route-name">Ruta Centro–Norte</div>
+        <div class="route-desc">Av. Daniel León Borja → Av. 9 de Octubre</div>
+        <div class="route-meta">
+          <span>⏱ 8 min</span>
+          <span>🟢 Segura</span>
+        </div>
+      </div>
+      <div class="route-card">
+        <div class="route-name">Ruta Terminal–Centro</div>
+        <div class="route-desc">Av. La Prensa → Calle Primera Constituyente</div>
+        <div class="route-meta">
+          <span>⏱ 12 min</span>
+          <span>🟡 Moderada</span>
+        </div>
+      </div>
+      <div class="route-card" style="border-left-color:var(--accent-yellow)">
+        <div class="route-name" style="color:var(--accent-yellow)">Ruta Maldonado</div>
+        <div class="route-desc">Calle Carabobo → Av. Unidad Nacional</div>
+        <div class="route-meta">
+          <span>⏱ 15 min</span>
+          <span>🟡 Moderada</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="right-section">
+      <div class="right-label">📊 Estadísticas</div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; font-size:12px; padding:8px 10px; background:var(--bg-card); border-radius:8px; border:1px solid var(--border);">
+          <span style="color:var(--text-secondary)">Tiempo respuesta prom.</span>
+          <span style="font-family:'JetBrains Mono',monospace; color:var(--accent-teal);">4.2 min</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; padding:8px 10px; background:var(--bg-card); border-radius:8px; border:1px solid var(--border);">
+          <span style="color:var(--text-secondary)">Reportes validados</span>
+          <span style="font-family:'JetBrains Mono',monospace; color:var(--accent-green);">89%</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; padding:8px 10px; background:var(--bg-card); border-radius:8px; border:1px solid var(--border);">
+          <span style="color:var(--text-secondary)">Ciudadanos activos</span>
+          <span style="font-family:'JetBrains Mono',monospace; color:var(--accent-blue-light);">1,247</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; padding:8px 10px; background:var(--bg-card); border-radius:8px; border:1px solid var(--border);">
+          <span style="color:var(--text-secondary)">Alertas enviadas hoy</span>
+          <span style="font-family:'JetBrains Mono',monospace; color:var(--accent-orange);">23</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- REPORT MODAL -->
+<div id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">⚠️ Reportar Incidente</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Tipo de Incidente</label>
+      <div class="incident-types" id="type-selector">
+        <button class="type-btn" onclick="selectType(this,'robo')"><span class="type-icon">🔓</span>Robo</button>
+        <button class="type-btn" onclick="selectType(this,'accidente')"><span class="type-icon">🚗</span>Accidente</button>
+        <button class="type-btn" onclick="selectType(this,'violencia')"><span class="type-icon">⚡</span>Violencia</button>
+        <button class="type-btn" onclick="selectType(this,'emergencia')"><span class="type-icon">🚨</span>Emergencia</button>
+        <button class="type-btn" onclick="selectType(this,'vandalismo')"><span class="type-icon">🪟</span>Vandalismo</button>
+        <button class="type-btn" onclick="selectType(this,'incendio')"><span class="type-icon">🔥</span>Incendio</button>
+        <button class="type-btn" onclick="selectType(this,'sospechoso')"><span class="type-icon">👁️</span>Sospechoso</button>
+        <button class="type-btn" onclick="selectType(this,'otro')"><span class="type-icon">📋</span>Otro</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Descripción</label>
+      <textarea class="form-control" id="inc-desc" rows="3" placeholder="Describe brevemente el incidente..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Sector / Barrio</label>
+      <select class="form-control" id="inc-sector">
+        <option value="">Selecciona el sector...</option>
+        <option>Lizarzaburu</option>
+        <option>Velasco</option>
+        <option>Maldonado</option>
+        <option>Veloz</option>
+        <option>Yaruquíes</option>
+        <option>Licán</option>
+        <option>San Luis</option>
+        <option>Calpi</option>
+        <option>Cubijíes</option>
+        <option>Punín</option>
+        <option>Centro Histórico</option>
+        <option>La Paz</option>
+        <option>El Batán</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Ubicación GPS</label>
+      <div style="display:flex; gap:8px;">
+        <input class="form-control" id="inc-lat" placeholder="Latitud" style="width:50%;" value="-1.6635">
+        <input class="form-control" id="inc-lon" placeholder="Longitud" style="width:50%;" value="-78.6546">
+      </div>
+      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">📍 Haz clic en el mapa para fijar la ubicación exacta</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Nivel de Urgencia</label>
+      <select class="form-control" id="inc-urgency">
+        <option value="baja">🟢 Baja — Información general</option>
+        <option value="media">🟡 Media — Requiere atención</option>
+        <option value="alta" selected>🟠 Alta — Urgente</option>
+        <option value="critica">🔴 Crítica — Emergencia inmediata</option>
+      </select>
+    </div>
+
+    <button class="submit-btn" onclick="submitReport()">
+      📤 Enviar Reporte
+    </button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-title" id="toast-title"></div>
+  <div class="toast-msg" id="toast-msg"></div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const RIOBAMBA = { lat: -1.6635, lng: -78.6546 };
+
+const SECTORS = [
+  { name: 'Lizarzaburu', lat: -1.650, lng: -78.645, incidents: 34, risk: 'critico' },
+  { name: 'Velasco',     lat: -1.660, lng: -78.660, incidents: 21, risk: 'alto' },
+  { name: 'Maldonado',   lat: -1.673, lng: -78.652, incidents: 18, risk: 'alto' },
+  { name: 'Veloz',       lat: -1.655, lng: -78.640, incidents: 9,  risk: 'medio' },
+  { name: 'Yaruquíes',   lat: -1.685, lng: -78.645, incidents: 5,  risk: 'bajo' },
+  { name: 'Licán',       lat: -1.645, lng: -78.680, incidents: 3,  risk: 'bajo' },
+  { name: 'San Luis',    lat: -1.670, lng: -78.630, incidents: 7,  risk: 'medio' },
+  { name: 'Centro',      lat: -1.664, lng: -78.649, incidents: 28, risk: 'critico' },
+];
+
+const INCIDENT_TYPES = {
+  robo: { label: 'Robo', icon: '🔓', color: '#ef4444' },
+  accidente: { label: 'Accidente', icon: '🚗', color: '#f59e0b' },
+  violencia: { label: 'Violencia', icon: '⚡', color: '#ef4444' },
+  emergencia: { label: 'Emergencia', icon: '🚨', color: '#ef4444' },
+  vandalismo: { label: 'Vandalismo', icon: '🪟', color: '#f97316' },
+  incendio: { label: 'Incendio', icon: '🔥', color: '#ef4444' },
+  sospechoso: { label: 'Sospechoso', icon: '👁️', color: '#f59e0b' },
+  otro: { label: 'Otro', icon: '📋', color: '#94a3b8' },
+};
+
+const RISK_COLORS = {
+  critico: '#ef4444', alto: '#f97316', medio: '#f59e0b', bajo: '#22c55e'
+};
+
+// Generate incidents spread around Riobamba
+function genIncidents() {
+  const incidents = [];
+  const templates = [
+    { type:'robo', loc:'Av. Daniel León Borja', sector:'Lizarzaburu' },
+    { type:'accidente', loc:'Av. 9 de Octubre', sector:'Velasco' },
+    { type:'violencia', loc:'Mercado La Merced', sector:'Maldonado' },
+    { type:'robo', loc:'Terminal Terrestre', sector:'Lizarzaburu' },
+    { type:'sospechoso', loc:'Parque Maldonado', sector:'Centro' },
+    { type:'accidente', loc:'Av. Unidad Nacional', sector:'Veloz' },
+    { type:'robo', loc:'Calle García Moreno', sector:'Centro' },
+    { type:'vandalismo', loc:'Mercado San Alfonso', sector:'Maldonado' },
+    { type:'emergencia', loc:'Hospital IESS', sector:'Lizarzaburu' },
+    { type:'robo', loc:'Av. Canónigo Ramos', sector:'Lizarzaburu' },
+    { type:'accidente', loc:'Redondel Norte', sector:'Velasco' },
+    { type:'sospechoso', loc:'Calle Pichincha', sector:'Veloz' },
+    { type:'robo', loc:'Av. La Prensa', sector:'Lizarzaburu' },
+    { type:'vandalismo', loc:'Coliseo Rumiñahui', sector:'Velasco' },
+    { type:'accidente', loc:'Av. Bypass', sector:'Yaruquíes' },
+  ];
+  
+  const basePoints = [
+    [-1.648,-78.642], [-1.651,-78.648], [-1.654,-78.651], [-1.656,-78.643],
+    [-1.660,-78.658], [-1.662,-78.663], [-1.665,-78.660], [-1.658,-78.655],
+    [-1.670,-78.652], [-1.672,-78.647], [-1.668,-78.655], [-1.675,-78.650],
+    [-1.664,-78.642], [-1.660,-78.640], [-1.645,-78.660], [-1.680,-78.645],
+    [-1.655,-78.670], [-1.669,-78.649], [-1.657,-78.653], [-1.663,-78.657],
+  ];
+
+  const times = ['08:15','09:32','10:47','11:20','12:05','13:44','14:30','15:18',
+                  '16:02','17:45','18:30','19:15','20:00','20:47','21:33','22:10'];
+  
+  for (let i = 0; i < 47; i++) {
+    const tpl = templates[i % templates.length];
+    const pt = basePoints[i % basePoints.length];
+    const jitter = () => (Math.random() - 0.5) * 0.018;
+    incidents.push({
+      id: i + 1,
+      type: tpl.type,
+      loc: tpl.loc,
+      sector: tpl.sector,
+      lat: pt[0] + jitter(),
+      lng: pt[1] + jitter(),
+      time: times[i % times.length],
+      status: i % 5 === 0 ? 'pendiente' : 'validado',
+    });
+  }
+  return incidents;
+}
+
+let allIncidents = genIncidents();
+let selectedType = null;
+let map, heatLayer, markerLayer, sectorLayer;
+
+// ── MAP INIT ──────────────────────────────────────────────────────
+function initMap() {
+  map = L.map('map', {
+    center: [RIOBAMBA.lat, RIOBAMBA.lng],
+    zoom: 14,
+    zoomControl: false,
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  }).addTo(map);
+
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  // Heatmap
+  const heatPoints = allIncidents.map(i => {
+    const intensity = i.type === 'robo' || i.type === 'violencia' || i.type === 'emergencia' ? 1.0 :
+                      i.type === 'accidente' ? 0.7 : 0.4;
+    return [i.lat, i.lng, intensity];
+  });
+
+  heatLayer = L.heatLayer(heatPoints, {
+    radius: 35,
+    blur: 25,
+    maxZoom: 17,
+    gradient: { 0.2:'#22c55e', 0.4:'#f59e0b', 0.65:'#f97316', 0.85:'#ef4444', 1.0:'#ff0000' },
+  }).addTo(map);
+
+  // Markers
+  markerLayer = L.layerGroup().addTo(map);
+  renderMarkers(allIncidents);
+
+  // Sector zones (polygon approximations)
+  sectorLayer = L.layerGroup().addTo(map);
+  renderSectors();
+
+  // Click to place incident
+  map.on('click', (e) => {
+    document.getElementById('inc-lat').value = e.latlng.lat.toFixed(5);
+    document.getElementById('inc-lon').value = e.latlng.lng.toFixed(5);
+  });
+}
+
+function createCustomIcon(type) {
+  const t = INCIDENT_TYPES[type] || INCIDENT_TYPES.otro;
+  return L.divIcon({
+    html: `<div style="
+      width:28px; height:28px;
+      background:${t.color}22;
+      border:2px solid ${t.color};
+      border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px;
+      box-shadow:0 0 8px ${t.color}66;
+    ">${t.icon}</div>`,
+    className: '',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+function renderMarkers(incidents) {
+  markerLayer.clearLayers();
+  incidents.forEach(inc => {
+    const t = INCIDENT_TYPES[inc.type] || INCIDENT_TYPES.otro;
+    const marker = L.marker([inc.lat, inc.lng], { icon: createCustomIcon(inc.type) });
+    marker.bindPopup(`
+      <div style="padding:4px;">
+        <div class="popup-type" style="color:${t.color}">${t.icon} ${t.label}</div>
+        <div class="popup-loc">📍 ${inc.loc} — ${inc.sector}</div>
+        <div class="popup-time">🕐 Hoy a las ${inc.time} &nbsp;|&nbsp; 
+          <span style="color:${inc.status==='validado'?'#22c55e':'#f59e0b'}">${inc.status}</span>
+        </div>
+      </div>
+    `);
+    markerLayer.addLayer(marker);
+  });
+}
+
+function renderSectors() {
+  sectorLayer.clearLayers();
+  SECTORS.forEach(s => {
+    const color = RISK_COLORS[s.risk] || '#94a3b8';
+    const r = 0.008 + Math.random() * 0.004;
+    const circle = L.circle([s.lat, s.lng], {
+      radius: 600,
+      color: color,
+      fillColor: color,
+      fillOpacity: 0.06,
+      weight: 1.5,
+      opacity: 0.5,
+      dashArray: '6 4',
+    });
+    circle.bindTooltip(`${s.name}<br><b style="color:${color}">${s.incidents} incidentes</b>`, {
+      className: 'leaflet-tooltip',
+      sticky: true,
+    });
+    sectorLayer.addLayer(circle);
+  });
+}
+
+// ── SIDEBAR CONTENT ───────────────────────────────────────────────
+function renderSectorList() {
+  const sorted = [...SECTORS].sort((a,b) => b.incidents - a.incidents);
+  const list = document.getElementById('sector-list');
+  list.innerHTML = sorted.map(s => {
+    const color = RISK_COLORS[s.risk];
+    const pct = Math.round((s.incidents / 35) * 100);
+    return `
+      <div class="sector-item" onclick="focusSector(${s.lat},${s.lng})">
+        <div class="sector-info">
+          <div class="risk-dot" style="background:${color}"></div>
+          <div class="sector-name">${s.name}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="risk-bar"><div class="risk-fill" style="width:${pct}%; background:${color};"></div></div>
+          <div class="sector-count">${s.incidents}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderIncidentList() {
+  const recent = allIncidents.slice(-8).reverse();
+  const list = document.getElementById('incident-list');
+  list.innerHTML = recent.map(inc => {
+    const t = INCIDENT_TYPES[inc.type] || INCIDENT_TYPES.otro;
+    return `
+      <div class="incident-item" style="border-left-color:${t.color};"
+           onclick="focusIncident(${inc.lat},${inc.lng})">
+        <div class="incident-header">
+          <div class="incident-type" style="color:${t.color}">${t.icon} ${t.label}</div>
+          <div class="incident-time">${inc.time}</div>
+        </div>
+        <div class="incident-loc">📍 ${inc.loc}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderPredictions() {
+  const preds = [
+    { zone:'Lizarzaburu Norte', time:'Esta noche 20:00–23:00', risk:'alta', prob:82 },
+    { zone:'Centro Histórico',  time:'Mañana 07:00–09:00',    risk:'media', prob:58 },
+    { zone:'Terminal Terrestre',time:'Esta noche 21:00–22:00', risk:'alta', prob:74 },
+    { zone:'Maldonado',         time:'Mañana 12:00–14:00',    risk:'media', prob:45 },
+    { zone:'Velasco Sur',       time:'Esta semana',            risk:'baja',  prob:25 },
+  ];
+  const list = document.getElementById('predictions-list');
+  const riskBgColor = { alta:'#ef4444', media:'#f97316', baja:'#22c55e' };
+  list.innerHTML = preds.map(p => `
+    <div class="prediction-card">
+      <div class="pred-header">
+        <div class="pred-zone">${p.zone}</div>
+        <div class="pred-badge ${p.risk}">${p.risk.toUpperCase()}</div>
+      </div>
+      <div class="pred-time">⏱ ${p.time}</div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="pred-bar" style="flex:1;">
+          <div class="pred-fill" style="width:${p.prob}%; background:${riskBgColor[p.risk]};"></div>
+        </div>
+        <div style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--text-secondary);">${p.prob}%</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────
+const CHART_DEFAULTS = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { bodyFont: { family:'Space Grotesk' } } },
+};
+
+function initCharts() {
+  // Hourly
+  const hours = Array.from({length:24}, (_,i) => `${i}:00`);
+  const hourData = [1,0,1,0,0,1,2,3,4,2,3,4,3,2,3,2,3,4,5,6,5,4,3,2];
+  
+  new Chart(document.getElementById('chart-hourly'), {
+    type: 'bar',
+    data: {
+      labels: hours.filter((_,i)=>i%3===0),
+      datasets: [{
+        data: hourData.filter((_,i)=>i%3===0),
+        backgroundColor: hourData.filter((_,i)=>i%3===0).map(v =>
+          v >= 5 ? '#ef444488' : v >= 3 ? '#f9731688' : '#22c55e88'),
+        borderColor: hourData.filter((_,i)=>i%3===0).map(v =>
+          v >= 5 ? '#ef4444' : v >= 3 ? '#f97316' : '#22c55e'),
+        borderWidth: 1, borderRadius: 4,
+      }],
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: {
+        x: { ticks: { color:'#475569', font:{size:10} }, grid:{color:'rgba(255,255,255,0.04)'} },
+        y: { ticks: { color:'#475569', font:{size:10} }, grid:{color:'rgba(255,255,255,0.04)'}, beginAtZero:true },
+      },
+    },
+  });
+
+  // Types
+  new Chart(document.getElementById('chart-types'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Robo','Accidente','Violencia','Vandalismo','Otro'],
+      datasets: [{
+        data: [18, 11, 8, 6, 4],
+        backgroundColor: ['#ef444488','#f59e0b88','#ef444466','#f9731688','#94a3b844'],
+        borderColor: ['#ef4444','#f59e0b','#ef4444','#f97316','#94a3b8'],
+        borderWidth: 1,
+      }],
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: {
+        legend: { display: true, position:'right', labels:{color:'#94a3b8',font:{size:10},boxWidth:10} },
+      },
+      cutout: '65%',
+    },
+  });
+
+  // Weekly
+  const days = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  new Chart(document.getElementById('chart-weekly'), {
+    type: 'line',
+    data: {
+      labels: days,
+      datasets: [
+        { label:'Esta semana', data:[32,28,41,35,39,47,30],
+          borderColor:'#1a73e8', backgroundColor:'#1a73e822', fill:true, tension:0.4, pointRadius:3 },
+        { label:'Semana anterior', data:[28,31,35,29,33,40,25],
+          borderColor:'#94a3b8', backgroundColor:'transparent', borderDash:[4,3], tension:0.4, pointRadius:2 },
+      ],
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { legend: { display:true, position:'top', labels:{color:'#94a3b8',font:{size:10},boxWidth:10} } },
+      scales: {
+        x: { ticks:{color:'#475569',font:{size:10}}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y: { ticks:{color:'#475569',font:{size:10}}, grid:{color:'rgba(255,255,255,0.04)'}, beginAtZero:true },
+      },
+    },
+  });
+
+  // Sectors bar
+  const secSorted = [...SECTORS].sort((a,b)=>b.incidents-a.incidents).slice(0,6);
+  new Chart(document.getElementById('chart-sectors'), {
+    type: 'bar',
+    data: {
+      labels: secSorted.map(s=>s.name),
+      datasets: [{
+        data: secSorted.map(s=>s.incidents),
+        backgroundColor: secSorted.map(s=>RISK_COLORS[s.risk]+'88'),
+        borderColor: secSorted.map(s=>RISK_COLORS[s.risk]),
+        borderWidth: 1, borderRadius: 4,
+        indexAxis:'y',
+      }],
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      indexAxis: 'y',
+      scales: {
+        x: { ticks:{color:'#475569',font:{size:10}}, grid:{color:'rgba(255,255,255,0.04)'}, beginAtZero:true },
+        y: { ticks:{color:'#94a3b8',font:{size:10}}, grid:{display:false} },
+      },
+    },
+  });
+}
+
+// ── INTERACTIVITY ─────────────────────────────────────────────────
+function focusSector(lat, lng) {
+  map.flyTo([lat, lng], 15, { duration: 1.2 });
+}
+
+function focusIncident(lat, lng) {
+  map.flyTo([lat, lng], 17, { duration: 1.0 });
+}
+
+function toggleLayer(name) {
+  if (name === 'heat') {
+    if (document.getElementById('layer-heat').checked) heatLayer.addTo(map);
+    else map.removeLayer(heatLayer);
+  } else if (name === 'markers') {
+    if (document.getElementById('layer-markers').checked) markerLayer.addTo(map);
+    else map.removeLayer(markerLayer);
+  } else if (name === 'sectors') {
+    if (document.getElementById('layer-sectors').checked) sectorLayer.addTo(map);
+    else map.removeLayer(sectorLayer);
+  } else if (name === 'routes') {
+    if (document.getElementById('layer-routes').checked) {
+      showToast('info', 'Rutas Seguras', 'Mostrando rutas recomendadas en el mapa');
+    }
+  }
+}
+
+function applyFilters() {
+  const types = [];
+  if (document.getElementById('f-robo').checked) types.push('robo');
+  if (document.getElementById('f-accidente').checked) types.push('accidente');
+  if (document.getElementById('f-violencia').checked) types.push('violencia','emergencia');
+  if (document.getElementById('f-otro').checked) types.push('vandalismo','incendio','sospechoso','otro');
+  const filtered = allIncidents.filter(i => types.some(t => i.type === t));
+  renderMarkers(filtered);
+}
+
+function filterIncidents(type) {
+  if (type === 'all') {
+    renderMarkers(allIncidents);
+    return;
+  }
+  const filtered = allIncidents.filter(i => i.type === type);
+  renderMarkers(filtered);
+  showToast('info', 'Filtro aplicado', `Mostrando ${filtered.length} incidentes: ${INCIDENT_TYPES[type]?.label || type}`);
+}
+
+// ── REPORT MODAL ──────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('active');
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function selectType(btn, type) {
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedType = type;
+}
+
+function submitReport() {
+  const desc = document.getElementById('inc-desc').value;
+  const sector = document.getElementById('inc-sector').value;
+  const lat = parseFloat(document.getElementById('inc-lat').value);
+  const lng = parseFloat(document.getElementById('inc-lon').value);
+
+  if (!selectedType) { showToast('error','Error','Selecciona el tipo de incidente'); return; }
+  if (!sector) { showToast('error','Error','Selecciona el sector'); return; }
+
+  const newInc = {
+    id: allIncidents.length + 1,
+    type: selectedType,
+    loc: sector,
+    sector: sector,
+    lat: lat + (Math.random()-0.5)*0.005,
+    lng: lng + (Math.random()-0.5)*0.005,
+    time: new Date().toTimeString().slice(0,5),
+    status: 'pendiente',
+  };
+
+  allIncidents.push(newInc);
+
+  // Update marker
+  const marker = L.marker([newInc.lat, newInc.lng], { icon: createCustomIcon(newInc.type) });
+  const t = INCIDENT_TYPES[newInc.type];
+  marker.bindPopup(`<div class="popup-type" style="color:${t.color}">${t.icon} ${t.label}</div>
+    <div class="popup-loc">📍 ${newInc.loc}</div>
+    <div class="popup-time">🕐 ${newInc.time} — pendiente de validación</div>`);
+  markerLayer.addLayer(marker);
+  map.flyTo([newInc.lat, newInc.lng], 16, { duration: 1.2 });
+
+  // Update KPI
+  const el = document.getElementById('kpi-total');
+  el.textContent = parseInt(el.textContent) + 1;
+
+  renderIncidentList();
+  closeModal();
+  showToast('success', '✅ Reporte enviado', 'Tu reporte está siendo revisado por operadores. Gracias.');
+
+  // Reset
+  selectedType = null;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('inc-desc').value = '';
+  document.getElementById('inc-sector').value = '';
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────
+function showToast(type, title, msg) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-msg').textContent = msg;
+  toast.className = `toast ${type} show`;
+  setTimeout(() => toast.classList.remove('show'), 4000);
+}
+
+// ── CLOCK ─────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('es-EC', { hour12:false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── REAL-TIME SIMULATION ──────────────────────────────────────────
+let refreshInterval;
+function startRealTimeUpdates() {
+  refreshInterval = setInterval(() => {
+    // Randomly add a new incident occasionally
+    if (Math.random() < 0.25) {
+      const types = ['robo','accidente','sospechoso','vandalismo'];
+      const sectors = SECTORS.map(s=>s.name);
+      const locs = ['Av. Daniel León Borja','Mercado La Merced','Av. 9 de Octubre','Centro Histórico'];
+      const t = types[Math.floor(Math.random()*types.length)];
+      const s = SECTORS[Math.floor(Math.random()*SECTORS.length)];
+      const newInc = {
+        id: allIncidents.length + 1,
+        type: t,
+        loc: locs[Math.floor(Math.random()*locs.length)],
+        sector: s.name,
+        lat: s.lat + (Math.random()-0.5)*0.012,
+        lng: s.lng + (Math.random()-0.5)*0.012,
+        time: new Date().toLocaleTimeString('es-EC',{hour12:false}).slice(0,5),
+        status: 'pendiente',
+      };
+      allIncidents.push(newInc);
+      renderIncidentList();
+
+      const el = document.getElementById('kpi-total');
+      el.textContent = parseInt(el.textContent) + 1;
+      el.style.color = '#ff3b3b';
+      setTimeout(() => el.style.color = '', 500);
+    }
+  }, 10000);
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    const loader = document.getElementById('loader');
+    loader.style.opacity = '0';
+    setTimeout(() => loader.style.display = 'none', 500);
+
+    initMap();
+    renderSectorList();
+    renderIncidentList();
+    renderPredictions();
+    initCharts();
+    startRealTimeUpdates();
+
+    setTimeout(() => {
+      showToast('info', '🛡️ Sistema Activo', 'Monitoreo en tiempo real activado para Riobamba');
+    }, 1500);
+  }, 1800);
+});
+</script>
+</body>
+</html>
